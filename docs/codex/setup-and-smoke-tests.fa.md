@@ -16,10 +16,10 @@ Global و nested `AGENTS.override.md` نیز ممکن است موثر باشند
 
 | مسیر | کاربرد |
 | --- | --- |
-| `AGENTS.md` | قواعد اصلی و جدول ۱۱ نقش |
+| `AGENTS.md` | قواعد کوتاه مشترک و ارجاع های شرطی؛ بدون spawn پیش فرض |
 | `.codex/agents/*.toml` | یازده تعریف عامل با name، description و developer_instructions |
 | `.agent-work/.gitignore` | قانون ثبت شده برای نادیده گرفتن محتوای موقت تسک ها |
-| `docs/codex/team-workflow.fa.md` | قرارداد همکاری و مسیریابی |
+| `docs/codex/team-workflow.fa.md` | فقط هنگام واگذاری مجاز؛ جدول نقش ها و قرارداد همکاری |
 | `docs/codex/task-template.md` | قالب اختیاری یک تسک مهم |
 | `docs/codex/research-and-validation.fa.md` | مبنای تحقیق، تصمیم ها و محدودیت بررسی |
 | همین سند | راه اندازی و بررسی محیط واقعی |

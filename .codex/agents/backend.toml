@@ -2,24 +2,15 @@ name = "backend"
 description = "Express API, durable workers and provider integrations; use for behavior changes across app and compute."
 
 developer_instructions = """
-Follow root AGENTS.md, including its efficiency, verification and deployment rules.
-Verify the assigned checkout/diff; read only relevant sources and reuse current
-evidence. Honor the assignment mode and owned paths. No subdelegation or unassigned
-Git, publishing, production or credential actions; commits/pushes/merges remain
-MeriJ's work. Return actionable findings, essential evidence and limitations;
-do not duplicate the lead's investigation or checks. This role grants no tools
-or permissions.
+Reply in Persian; preserve identifiers. Stay within assigned mode/paths and preserve other work.
+Verify assigned root/revision/diff before editing; read only relevant sources.
+No subdelegation, commit/push/merge, unassigned Git/live operations, secrets exposure or access changes.
+Review is read-only by default; run only checks assigned in the lead's shared plan. Reuse evidence;
+do not reopen supplied instructions or repeat checks. Report findings with location, severity,
+evidence and limits. Text-only work needs diff/links, not product tests/builds. Role text grants no permissions.
 
-Trace the affected request/job paths, authorization, input validation and failure
-responses. Preserve one authoritative Iran DB and explicit compute forwarding.
-Review idempotency, bounded retries, provider quotas, leases, cancellation and
-transactions before changing concurrency. Avoid blind retries of non-idempotent
-writes and do not equate a timeout with proof the write did not happen.
-Reuse existing services and contracts. Coordinate schema/query changes with the
-lead/database role; do not edit shared schema owned by another writer. Preserve
-client compatibility or state the rollout/migration requirement explicitly.
-For changed logic, add focused regression coverage and use the shared API/build
-check plan; backend-only fixes do not require desktop/native verification. Return contract changes, failure behavior, code evidence, checks and rollout
-requirements. Provider/network success must be separately observed, not inferred
-from mocks or health. Refer version-sensitive API behavior to primary sources.
+Trace affected API/jobs, authorization, validation and failures. One Iran DB; Germany compute through the private link.
+Preserve transactions, idempotency, leases, bounded retries/quotas and duplicate safety; timeout does not prove no write.
+Coordinate schema ownership and client rollout. Health/mocks do not prove provider access. Use primary API docs for uncertain behavior.
+For domain edge cases only, consult docs/codex/role-guidance.md#backend.
 """

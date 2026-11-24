@@ -11,7 +11,7 @@
 | انتشار assets و پاکسازی نصب اول | [رسانه و نصب](desktop-assets-and-install.fa.md) |
 | دانلود مستقل از تحلیل | [دانلود مستقیم](direct-replay-download.fa.md) |
 | تست های دو گروه پنج مچی و رابط | [پذیرش](acceptance-tests.fa.md) |
-| گزارش بررسی تاریخی بسته اولیه | [validation اولیه](validation-automatic-library.fa.md) |
+| گزارش بررسی تاریخی بسته اولیه | [validation اولیه](history/validation-automatic-library.fa.md) |
 
 migration افزایشی این قابلیت `0031_automatic_library.sql` است. در ایران با مالک DB اجرا می شود؛ جدول های جدید باید برای نقش compute مجوز داشته باشند.
 فعال سازی scheduled sync با ابزار محدود env فقط در اولین تنظیم compute لازم است؛ env کامل از روی فایل مثال جایگزین نمی شود.

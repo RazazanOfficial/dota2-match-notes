@@ -1,7 +1,11 @@
 # قرارداد کار تیم MeriJ و Codex
 
 این راهنما قرارداد پروژه است؛ تضمین مهارت انسانی، استقلال کامل بازبین ها یا درصد بهبود نیست.
-[AGENTS.md](../../AGENTS.md) قواعد مشترک را بارگذاری می کند. تعریف متخصص ها در `.codex/agents/` است؛ این راهنما جزئیات کار را هنگام نیاز توضیح می دهد.
+[AGENTS.md](../../AGENTS.md) مرجع کوتاه قواعد مشترک است؛ خواندن دوباره متن ارائه شده لازم نیست. تعریف متخصص ها در `.codex/agents/` است؛ این راهنما جزئیات کار را هنگام نیاز توضیح می دهد.
+
+## شرط ورود متخصص
+
+پیش فرض بدون spawn است. فقط درخواست صریح MeriJ یا تغییر cross-layer/schema/auth/concurrency اجازه واگذاری می دهد؛ حتی در این حالت یک سوال محدود و مفید لازم است. جدول نقش ها مجوز خودکار ورود آنها نیست. تحلیل نیاز و نگهداری مستندات در lead ادغام عملیاتی می شوند؛ فایل های task_analyst و docs برای درخواست صریح یا کار مستقل در محدوده مجاز حفظ می شوند.
 
 ## اختیار و مسئولیت
 
@@ -26,13 +30,13 @@ MeriJ مالک محصول است: نیاز کاربر، اولویت، هزین�
 | ۱۰ | `[performance]` | سوال قابل اندازه گیری؛ baseline، گلوگاه و مقایسه هم شرایط |
 | ۱۱ | `[docs]` | تغییر قرارداد یا runbook؛ سند معتبر و وضعیت تحویل |
 
-اولویت جدول ترتیب اجباری ورود در هر تسک نیست. در بازطراحی، UX زودتر از فرانت وارد می شود؛ در تغییر auth، امنیت از ابتدا مطرح است.
+جدول فقط مسئولیت ها را مشخص می کند؛ پس از احراز شرط واگذاری، UX پیش از پیاده سازی طرح و امنیت برای مرز اعتماد بررسی می شوند.
 
 ## برچسب در متن چه می کند؟
 
 `[database]` یک نام قراردادی است. عامل واقعی نام `database` دارد و فایل تعریفش `database.toml` است.
 هماهنگ کننده باید درخواست را به ابزار واگذاری واقعی بدهد و نتیجه آن را جمع کند؛ نوشتن چند عنوان نقش در پاسخ، اجرای چند متخصص نیست.
-کاربر لازم نیست همه نقش ها را نام ببرد. توضیح عادی مثل «این رابطه ها را بررسی کن» هم باید به تشخیص حوزه مناسب منجر شود.
+تشخیص حوزه به معنی spawn نیست؛ بدون شرط ورود بالا، هماهنگ کننده همان کار را در زمینه اصلی انجام می دهد.
 اگر ابزار واگذاری یا تعریف عامل در محیط موجود نیست، این موضوع گفته می شود و بررسی در همان زمینه انجام می شود؛ بازبینی مستقل ادعا نمی شود.
 
 ## روند متناسب با اندازه تسک
@@ -44,7 +48,7 @@ MeriJ مالک محصول است: نیاز کاربر، اولویت، هزین�
 
 ### حداقل کار لازم و مصرف توکن
 
-قواعد اصلی در بخش `Efficient execution and token use` از AGENTS.md برای همه نقش ها
+قواعد اصلی در بخش `Efficient work and delegation` از AGENTS.md برای همه نقش ها
 الزامی است. پیش از هر ابزار یا واگذاری، سوال باقی مانده و فایده همان اقدام روشن باشد.
 خواندن دوباره فایل بدون تغییر، خروجی حجیم، بازبینی یکسان چند عامل و گزارش تکراری حذف شود.
 عامل اصلی یک برنامه بررسی مشترک دارد؛ نتیجه معتبر برای همان کد و محیط دوباره استفاده شود.
@@ -60,7 +64,7 @@ suite برای هر اصلاح جزئی لازم نیست. خطا یا تغیی�
 ۲. **تعریف:** مسئله، محدوده، معیار پذیرش و ابهام اثرگذار.
 ۳. **تصمیم:** گزینه های معقول و پیشنهاد با هزینه/ریسک؛ توافق پیش از تغییر مهم.
 ۴. **اجرا:** تغییر در محدوده توافق شده، با مالکیت روشن فایل ها.
-۵. **بررسی:** تست و بررسی diff نهایی؛ بازبین جدا برای ریسک مهم.
+۵. **بررسی:** بررسی متناسب و diff نهایی؛ QA مستقل برای تغییر cross-layer/schema/auth/concurrency، در صورت دسترسی.
 ۶. **تحویل آماده انتشار:** نتیجه، شواهد، موارد اجرا نشده و برنامه انتشار.
 ۷. **انتشار و پذیرش:** فقط در صورت درخواست/مجوز همان عملیات، با نسخه و محیط مشخص.
 
@@ -86,7 +90,7 @@ suite برای هر اصلاح جزئی لازم نیست. خطا یا تغیی�
 - فرمان ها و منابع مجاز، fixture/DB/پورت و محدودیت همزمانی.
 - خروجی مورد انتظار: یافته با مسیر و شدت، تغییرات، تست، محدودیت و مانع.
 
-فقط read/review مستقل را پیش فرض موازی کن. در پیاده سازی همزمان یک فایل دو نویسنده نداشته باشد؛ branch/index، dependency install، build output و fixture مشترک نیز مالکیت می خواهند.
+پس از احراز شرط واگذاری، فقط read/review مستقل را پیش فرض موازی کن. در پیاده سازی همزمان یک فایل دو نویسنده نداشته باشد؛ branch/index، dependency install، build output و fixture مشترک نیز مالکیت می خواهند.
 متخصص ها خودشان زنجیره دیگری از عامل ها نمی سازند. ادغام و تغییر وضعیت Git با هماهنگ کننده است.
 
 ## چت جدید، ادامه چت قدیمی و worktree
@@ -118,38 +122,38 @@ suite برای هر اصلاح جزئی لازم نیست. خطا یا تغیی�
 
 ## Git با حساب خود MeriJ
 
-هویت author/committer با حساب احراز هویت شده برای push دو موضوع جدا هستند؛ هر دو باید تایید شوند.
-تایید معتبر قبلی در همان محیط دوباره استفاده شود؛ بررسی و تنظیم هویت در هر پاسخ تکرار نشود.
-ایمیل واقعی از تنظیم تایید شده گرفته شود؛ ایمیل این گفتگو یا حساب Figma، ایمیل Git فرض نشود.
-commit های تازه نباید trailer یا انتساب Codex/AI داشته باشند و هیچ collaborator جدیدی اضافه نمی شود.
-نام شاخه طبق الگوی مخزن مانند `fix/replay-transport` یا `feat/automatic-library` باشد؛ پیشوند `codex/` استفاده نشود.
-پیام commit از الگوی `fix: ...` یا `feat: ...` پیروی می کند؛ `:` و فاصله در نام شاخه معتبر نیستند.
-نام شاخه به خودی خود author یا committer را تعیین نمی کند.
-اگر خود برنامه یا ابزار انتسابی را خودکار اضافه می کند، پیش از push تشخیص و تنظیم سازگار آن بررسی شود؛ صرف دستور این فایل تضمین حذف آن نیست.
-تاریخچه دیگران برای تغییر نام نویسنده بازنویسی نمی شود. تنظیم global یا کلیدهای کاربر بی دلیل عوض نمی شوند.
-
-طبق تصمیم فعلی MeriJ، commit، push و merge را خود او انجام می دهد؛ عامل این عملیات را اجرا نمی کند.
-عامل تغییرات و بررسی ها را کامل و دستورهای لازم را تحویل می دهد؛ انتشار روی Git و اجرای استقرار روی VPS با MeriJ است.
-دستورهای Git ساده باشند؛ تابع Invoke، متغیر اضافی، ورود دستی SHA و تنظیم مجدد هویت
-به انتشار معمول اضافه نشود. بررسی ضروری یک artifact یا رفع تعارض واقعی حذف نمی شود.
+فقط هنگام آماده سازی Git، [روال Git و انتشار](git-release.md) خوانده شود. commit/push/merge با MeriJ است.
 
 ## پاسخ به درخواست استقرار
 
-حتی پیام تک کلمه ای «استقرار» طبق بخش `Responding to "استقرار"` در AGENTS.md پاسخ داده شود:
-ابتدا اثر تغییر روی نرم افزار، VPS IRAN، VPS GERMAN و DATABASE مشخص شود؛ سپس مراحل
-سیستم MeriJ، Git و VPSهای لازم به ترتیب اجرا نوشته شوند. لینک داکیومنت جای دستورها نیست.
-بلوک سرور با اولین خطا متوقف شود. در ادامه استقرار، فقط از اولین مرحله ناتمام ادامه دهید؛
-مراحل موفق، تست ها و میزبان سالم دوباره اجرا نشوند. این درخواست به عامل مجوز commit،
-push، merge یا اجرای خودکار دستورات VPS نمی دهد.
+فقط هنگام درخواست استقرار، [قرارداد پاسخ](deployment-response.md) خوانده شود؛ لینک به جای دستورهای اجرایی کافی نیست.
 
 ## ابزار و دسترسی
 
-Figma و ابزار تصویر در تسک مرتبط استفاده می شوند؛ متصل بودن حساب مجوز ایجاد یا تغییر هر فایل نیست.
-قابلیت خواندن طراحی با مجوز نوشتن آن جدا بررسی شود. برای UI فعلی، component و design token موجود دوباره ساخته نشوند.
-Playwright ظاهر/رفتار browser را بررسی می کند؛ Tauri، نصب، Steam و GSI به شواهد Windows واقعی نیاز دارند.
-پیکربندی مدل، permissions، MCP و حساب ها در این بسته overwrite نمی شود. حالت فقط خواندن یک بازبین در متن دستور، sandbox فقط خواندن ایجاد نمی کند.
+فقط برای UI/Figma/native، [قرارداد تحویل و شواهد](delivery.md) خوانده شود.
 
 ## سنجش روش همکاری
 
 سنجش رسمی هزینه و زمان فقط برای سوال مشخص یا درخواست کاربر انجام شود؛ برای هر تسک
 گزارش و آزمایش جدا نسازید. عامل بیشتر فقط برای کار مستقل یا ریسک مشخص استفاده شود.
+
+## Delegation contract
+
+- Each delegation states the task/criteria, root and revision, relevant dirty
+  files, mode (review/propose/implement), owned paths, allowed commands/resources,
+  expected evidence and output. Specialists do not create further agents.
+- Default reviews are advisory and must not edit product code. For implementation,
+  assign disjoint owned paths and one writer per file. The lead alone coordinates
+  Git mutations/integration. Shared builds, DB fixtures, ports and installers need
+  coordination even when source files differ. Local chats are not isolated by name.
+- For parallel independent implementation use explicit worktrees and a reviewed
+  integration plan. Worktrees do not automatically receive later main changes.
+- For substantive cross-layer, schema, auth or concurrency changes, request a QA
+  review of the final diff in a separate context when available. No self-approval
+  disguised as independent review. If unavailable, disclose that and self-review;
+  do not claim all specialists ran. Resolve findings by evidence, not a vote.
+- Role instructions are behavioral guidance, not a separate sandbox. Inherit
+  actual permissions; do not change access settings or invent tool availability.
+  Operational detail and handoff format: [team workflow](team-workflow.fa.md).
+
+Pass relevant architecture, safety and on-demand rules in the assignment; do not assume AGENTS.md inheritance or request a blanket re-read. Role labels are aliases, not executed agents. Usually at most two specialists; more needs a concrete independent benefit.
