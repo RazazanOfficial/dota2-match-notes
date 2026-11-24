@@ -12,7 +12,7 @@
 `/var/www/dota2notes` نوشته شده است. دستورها را به ترتیب اجرا کنید. رمزها و کلیدهای واقعی
 نباید داخل Git ثبت شوند.
 
-**از مرحله monorepo:** فرمان های npm در ریشه اجرا می شوند؛ برنامه Next و parser در `apps/web` هستند. env و `deploy` در ریشه باقی می مانند. برای اولین انتقال، [راهنمای اختصاصی](../monorepo-desktop-foundation.md) مرجع ترتیب نصب unitهاست.
+**از مرحله monorepo:** فرمان های npm در ریشه اجرا می شوند؛ برنامه Next و parser در `apps/web` هستند. env و `deploy` در ریشه باقی می مانند. برای اولین انتقال، [راهنمای اختصاصی](monorepo-desktop-foundation.md) مرجع ترتیب نصب unitهاست.
 
 ## ۱. آماده کردن DNS
 
@@ -118,7 +118,7 @@ sudo nano .env.production
 - `SYNC_WORKER_SECRET`
 - تمام متغیرهای `CLOUD_SPACE_*`
 - برای صف Replay درخواستی و ذخیره در ParsPack، راهنمای
-  [Replay درخواستی](../replay-on-demand-archive.md) را نیز ببینید.
+  [Replay درخواستی](replay-on-demand-archive.md) را نیز ببینید.
 - در صورت داشتن کلید OpenDota، مقدار `OPENDOTA_API_KEY`
 
 برای ساخت Worker Secret اجرا کنید و خروجی را در `SYNC_WORKER_SECRET` بگذارید:
@@ -301,7 +301,7 @@ sudo certbot renew --dry-run
 
 ابتدا تغییرات هر تسک در branch جدا تست، commit و push و با merge commit (`--no-ff`) وارد main شوند؛ سپس VPS `git pull --ff-only origin main` می گیرد. تغییرات محلی VPS را reset/clean نکنید؛ اول بررسی و نگهداری کنید.
 
-فرمان های کامل انتشار API و ریپلی، توقف/راه اندازی شش timer فعال و تست سلامت در [راهنمای جاری](../replay-validation-progress.fa.md#استقرار-روی-vps-موجود-پس-از-push-به-main) هستند. خلاصه ترتیب:
+فرمان های کامل انتشار API و ریپلی، توقف/راه اندازی شش timer فعال و تست سلامت در [راهنمای جاری](../deployment-ubuntu.md) هستند. خلاصه ترتیب:
 
 1. وضعیت Git؛ توقف timerها، workerهای مربوط، API و هنگام npm ci ریشه، وب.
 2. Pull main؛ npm ci؛ build API؛ `release:prepare`؛ نصب production dependencies در release.
@@ -351,4 +351,4 @@ sudo -u dota2notes -H npm run stratz:route-check -- IP_1
 snapshot آماری و ابزار تشخیصی اختیاری است؛ worker مربوط به مچ غیرفعال شده است.
 
 
-راهنمای پایداری دانلود Replay، استقرار و تست failover: [Replay resilience](../replay-resilience.md).
+راهنمای پایداری دانلود Replay، استقرار و تست failover: [Replay resilience](replay-resilience.md).
