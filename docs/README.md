@@ -41,7 +41,7 @@
 | --- | --- |
 | محاسبات مرجع آماری | [ماهانه](monthly-reference-services.md) و [weekly Meta](weekly-meta-reference.fa.md) |
 | تشخیص STRATZ در compute | [ابزار تشخیص](stratz-connectivity-diagnostics.fa.md) |
-| امتیازدهی و Lane | [Performance V3](match-performance-analysis-v3-spec.md)، [Phase 2](performance-scoring-phase2.md)، [Lane](lane-efficiency-next-step.md) |
+| امتیازدهی و Lane | [Performance V3](match-performance-analysis-v3-spec.md)، [Phase 2](performance-scoring-phase2.md)، [Lane](lane-efficiency-next-step.md)، [استخراج شواهد Early](early-scoring-evidence.fa.md) |
 | UI و نشانگر | [طراحی](ui-ux-redesign.md) و [cursor](cursor-themes.md) |
 | برنامه آینده | [Learn & Practice](learn-and-practice-feature-todo.fa.md) |
 | نمونه های اندازه گیری شبکه، با تاریخ و محدودیت | [اندازه گیری ۵ نوامبر](history/network-baseline-2026-11.fa.md) |

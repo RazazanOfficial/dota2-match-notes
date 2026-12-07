@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { delimiter } from "node:path";
 import readline from "node:readline";
 import { createMatchBuffCollector } from "./match-buffs.mjs";
 
@@ -114,7 +115,7 @@ export function createLaneCollector() {
 
 export async function extractLaneEvents(jar, work, dem) {
   const collector = createLaneCollector(), buffs = createMatchBuffCollector();
-  const child = spawn("java", ["-Xmx1200m", "-cp", `${jar}:${work}`, "LaneEvents", dem],
+  const child = spawn("java", ["-Xmx1200m", "-cp", [jar, work].join(delimiter), "LaneEvents", dem],
     { stdio: ["ignore", "pipe", "pipe"] });
   let error = "", count = 0;
   child.stderr.on("data", data => { error = (error + data.toString()).slice(-1000); });

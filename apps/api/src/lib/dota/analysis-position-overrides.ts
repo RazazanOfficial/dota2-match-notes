@@ -10,11 +10,13 @@ export function buildPositionSwapUpdates(
   targetPosition: number,
 ) {
   const player = players.find((entry) => entry.playerSlot === playerSlot);
-  if (!player || player.position === targetPosition || targetPosition < 1 || targetPosition > 5) {
+  if (!player || !Number.isInteger(targetPosition) || targetPosition < 1 || targetPosition > 5 ||
+    (player.position === targetPosition && player.earlyGame?.status !== "unknown-position")) {
     return {};
   }
 
   const updates: Record<string, number> = { [String(playerSlot)]: targetPosition };
+  if (player.position === targetPosition) return updates;
   const occupied = players.find((entry) =>
     entry.team === player.team
     && entry.playerSlot !== player.playerSlot
@@ -33,7 +35,8 @@ export function applyAnalysisPositionOverrides(
 ): MatchAnalysis {
   const players = analysis.players.map((entry) => {
     const position = updates[String(entry.playerSlot)];
-    if (!Number.isInteger(position) || position < 1 || position > 5 || position === entry.position) return entry;
+    if (!Number.isInteger(position) || position < 1 || position > 5 ||
+      (position === entry.position && entry.earlyGame?.status !== "unknown-position")) return entry;
     const laneEfficiency = entry.laneEfficiency?.version === 2 ? recalculateLanePosition(entry.laneEfficiency, position) : undefined;
     const scoreMetrics = (entry.scoreMetrics ?? entry.benchmarks).filter(metric => metric.key !== "lane_score" && metric.key !== "lane_efficiency_pct");
     if (laneEfficiency?.score != null) scoreMetrics.push({ key: "lane_score", label: "Lane Efficiency", value: laneEfficiency.score,
@@ -42,6 +45,16 @@ export function applyAnalysisPositionOverrides(
     return {
       ...entry,
       laneEfficiency,
+      earlyGame: entry.earlyGame ? {
+        ...entry.earlyGame, position, status: "position-changed" as const,
+        reference: null, coveredWeight: 0, points: null,
+        groups: entry.earlyGame.groups.map(group => ({
+          ...group, weight: null, points: null, coveredWeight: 0,
+          metrics: group.metrics.map(metric => ({
+            ...metric, weight: null, bonusCap: undefined, reference: null, points: null, assessment: "diagnostic" as const,
+          })),
+        })),
+      } : undefined,
       scoreMetrics,
       laneImpact: entry.laneImpact ? { ...entry.laneImpact, laneEfficiency: laneEfficiency?.score ?? null } : undefined,
       position,

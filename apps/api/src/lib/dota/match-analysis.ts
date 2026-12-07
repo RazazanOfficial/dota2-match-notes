@@ -8,6 +8,7 @@ import { resolveMatchPositions } from "./position-resolver";
 import { buildLaneImpact } from "./lane-impact-analysis";
 import { buildItemOwnershipAnalysis } from "./item-ownership-analysis";
 import { calculateLaneEfficiency, type LaneEvents } from "./lane-efficiency";
+import { calculateEarlyGame } from "./early-game";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -150,6 +151,8 @@ export function buildMatchAnalysis(params: { rawData: unknown; replaySource?: "l
   const positionResolutions=resolveMatchPositions({players:standardPlayers,positionOverrides:params.positionOverrides,profileSlot:typeof profileSlot==="number"?profileSlot:null,profileAssignedPosition:assignedPosition});
   const patch=rawMatch.patch==null?null:String(rawMatch.patch),gameMode=numeric(rawMatch.game_mode);
   const laneEvents=params.replaySource==="local"?record(rawMatch.lane_events) as LaneEvents|null:null;
+  const earlyEvents = params.replaySource === "local" ? rawMatch.early_events : undefined;
+  const isRankedAllPick = gameMode === 22 && numeric(rawMatch.lobby_type) === 7;
   const ownershipEvents=buildItemOwnershipAnalysis(standardPlayers);
   const positionBySlot=new Map<number,number|null>(standardPlayers.flatMap((player)=>{const slot=numeric(player.player_slot);return slot===null?[]:[[slot,positionResolutions.get(slot)?.detectedPosition??null] as const];}));
   const heroIdsBySlot=new Map<number,number>(standardPlayers.flatMap((player)=>{const slot=numeric(player.player_slot),id=numeric(player.hero_id);return slot===null||id===null?[]:[[slot,id] as const];}));
@@ -170,6 +173,15 @@ export function buildMatchAnalysis(params: { rawData: unknown; replaySource?: "l
       heroIds:heroIdsBySlot,duration:parsed.data.duration,reference:params.performanceReference?.lane,
       requestedReferenceMonth:params.performanceReference?.snapshot.requestedReferenceMonth,
       events:laneEvents??undefined,gameMode,lobbyType:numeric(rawMatch.lobby_type)});
+    // A team-complement guess is useful context but insufficient to select
+    // an Early scoring template. Players can still confirm their position.
+    const earlyPosition = positionResolution?.confirmedPosition ??
+      (positionResolution && positionResolution.confidence >= 60 &&
+        !positionResolution.evidence?.some(signal => signal.key === "team-complement") ? position : null);
+    const earlyGame = earlyEvents === undefined ? undefined : calculateEarlyGame({
+      events: earlyEvents, slot: playerSlot, heroId, position: earlyPosition, duration: parsed.data.duration,
+      supportedMode: isRankedAllPick, reference: params.performanceReference?.early,
+    });
     const benchmarks=baseBenchmarks,scoreMetrics:MatchBenchmarkMetric[]=benchmarks.filter((metric)=>metric.source!=="match"),sorted=[...benchmarks].sort((a,b)=>b.qualityPercentile-a.qualityPercentile),highlightMetrics=sorted.filter((metric)=>metric.highlightEligible!==false);
     if(laneEfficiency.score!==null)scoreMetrics.push({key:"lane_score",label:"Lane Efficiency",description:"امتیاز فرمول ده دقیقهٔ نخست",value:laneEfficiency.score,
       formattedValue:String(laneEfficiency.score),percentile:laneEfficiency.score,qualityPercentile:laneEfficiency.score,
@@ -186,7 +198,7 @@ export function buildMatchAnalysis(params: { rawData: unknown; replaySource?: "l
       averages: summaryReference.averages,
     } : undefined;
     const timelineSource = timeline.length < 2 ? "unavailable" as const : (params.replaySource === "local" ? "local" as const : "opendota" as const);
-    return [{ playerSlot, accountId: numeric(player.account_id), heroId, heroName: hero.name, personName: typeof player.personaname === "string" && player.personaname.trim() ? player.personaname.trim() : "حساب خصوصی", team, position, positionLabel: position ? POSITION_LABELS[position] : "نامشخص", positionResolution, isProfilePlayer: playerSlot === profileSlot, kills: numeric(player.kills), deaths: numeric(player.deaths), assists: numeric(player.assists), lastHits:numeric(player.last_hits), denies:numeric(player.denies), heroDamage:numeric(player.hero_damage), heroHealing:numeric(player.hero_healing), towerDamage:numeric(player.tower_damage), level:numeric(player.level), goldPerMinute:numeric(player.gold_per_min), xpPerMinute:numeric(player.xp_per_min), netWorth:numeric(player.net_worth), ...(summaryComparison ? { summaryComparison } : {}), ...(performanceScore===null?{}:{performanceScore}), benchmarks,scoreMetrics,laneEfficiency, strengths: highlightMetrics.filter((metric) => metric.qualityPercentile >= 80).slice(0, 3), weaknesses: highlightMetrics.filter((metric) => metric.qualityPercentile < 40).reverse().slice(0, 3), timeline,timelineSource,events,map,itemTimings:[],cohort:cohortAnalysis.profile,ownershipEvents:ownershipEvents.filter((event)=>event.purchaserPlayerSlot===playerSlot||event.holderPlayerSlot===playerSlot), benchmarkSource: benchmarks.length ? benchmarks[0].source : "unavailable" }];
+    return [{ playerSlot, accountId: numeric(player.account_id), heroId, heroName: hero.name, personName: typeof player.personaname === "string" && player.personaname.trim() ? player.personaname.trim() : "حساب خصوصی", team, position, positionLabel: position ? POSITION_LABELS[position] : "نامشخص", positionResolution, isProfilePlayer: playerSlot === profileSlot, kills: numeric(player.kills), deaths: numeric(player.deaths), assists: numeric(player.assists), lastHits:numeric(player.last_hits), denies:numeric(player.denies), heroDamage:numeric(player.hero_damage), heroHealing:numeric(player.hero_healing), towerDamage:numeric(player.tower_damage), level:numeric(player.level), goldPerMinute:numeric(player.gold_per_min), xpPerMinute:numeric(player.xp_per_min), netWorth:numeric(player.net_worth), ...(summaryComparison ? { summaryComparison } : {}), ...(performanceScore===null?{}:{performanceScore}), ...(earlyGame ? { earlyGame } : {}), benchmarks,scoreMetrics,laneEfficiency, strengths: highlightMetrics.filter((metric) => metric.qualityPercentile >= 80).slice(0, 3), weaknesses: highlightMetrics.filter((metric) => metric.qualityPercentile < 40).reverse().slice(0, 3), timeline,timelineSource,events,map,itemTimings:[],cohort:cohortAnalysis.profile,ownershipEvents:ownershipEvents.filter((event)=>event.purchaserPlayerSlot===playerSlot||event.holderPlayerSlot===playerSlot), benchmarkSource: benchmarks.length ? benchmarks[0].source : "unavailable" }];
   }).sort((a, b) => a.playerSlot - b.playerSlot);
   const rawBySlot=new Map(standardPlayers.flatMap((player)=>{const slot=numeric(player.player_slot);return slot===null?[]:[[slot,player] as const];}));
   const timelinesBySlot=new Map(initialPlayers.map((entry)=>[entry.playerSlot,entry.timeline]));

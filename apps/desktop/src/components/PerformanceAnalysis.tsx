@@ -17,6 +17,7 @@ import "../performance-workspace.css";
 import { MatchMotion } from "./MatchMotion";
 import { MatchBuildTimeline } from "./MatchBuildTimeline";
 import { MatchMapWorkspace } from "./MatchMapWorkspace";
+import EarlyGameEvidence from "@/components/EarlyGameEvidence";
 const num = (v: unknown) => v == null ? "—" : typeof v === "number" ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(v) : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
 const label = (key: string) => ({ gold: "Net Worth", xp: "XP", lastHits: "Last Hits", heroDamage: "Hero DMG", heroHealing: "Heal", goldDelta: "NW gained", xpDelta: "XP gained", lastHitDelta: "LH gained", deniesAt10: "Denies @10", netWorthAt10: "Net Worth @10", xpAt10: "XP @10", lastHitsAt10: "Last Hits @10", killsAt10: "Kills @10", deathsAt10: "Deaths @10", resourcePurchasesAt10: "Lane resources @10", observerPlacementsAt10: "Observers @10", sentryPlacementsAt10: "Sentries @10", opponentPlayerSlot: "Opponent slot", roleGroup: "Role group", laneRole: "Lane position", laneEfficiency: "Lane Efficiency", samples: "Samples", covered: "Covered weight", subtotal: "Subtotal", bonus: "Bonus", referenceMonth: "Reference month", referenceVersion: "Reference version", preparedBeforeThreat: "Detection ready before threat", productiveSentriesEstimate: "Productive sentries (estimate)", deathCost: "Estimated death cost", emptyTravelMinutes: "Empty travel", sourceMix: "Farm source mix", averageConversionDelaySeconds: "Average fight → objective delay", heroPositionWeight: "Hero / position reference weight", benchmarkApplicability: "Benchmark applicability", snapshotFetchedAt: "Reference snapshot", rankTier: "Rank tier", effectiveSampleSize: "Effective samples", scoreWeight: "Scoring weight", scoreOnly: "Scoring only", highlightEligible: "Eligible for highlights", source: "Source", weight: "Weight", confidence: "Confidence", timelineSource: "Timeline source", benchmarkSource: "Benchmark source", metaSource: "Meta source" } as Record<string, string>)[key] || key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, x => x.toUpperCase());
 export function scoreFor(player: MatchPlayerAnalysis, duration: number) { return currentLane(player) ? player.performanceScore ?? calculatePerformanceScoreOrNull((player.scoreMetrics ?? player.benchmarks).filter(m => m.source !== "match"), duration, player.position) : calculatePerformanceScoreOrNull((player.scoreMetrics ?? player.benchmarks).filter(m => m.source !== "match" && m.key !== "lane_efficiency_pct" && m.key !== "lane_score"), duration, player.position); }
@@ -77,11 +78,16 @@ export default function PerformanceAnalysis({analysis,selected,onSelect,onPositi
     const [metricView,setMetricView]=useState("lane");
     const [view,setView]=useState("overview"),player=analysis.players.find(p=>p.playerSlot===selected)||analysis.players[0],fa=isPersian(t);
     if(!player)return <Empty t={t}/>;
+    const hasEarly = Boolean(player.earlyGame);
+    const activeMetric = metricView === "early" && !hasEarly ? "lane" : metricView;
+    const metricViews = [["lane", "Lane Efficiency"], ...(hasEarly ? [["early", "Early Game"]] : []),
+        ["benchmarks", t.benchmarkSpectrum], ["overview", fa ? "امتیاز کلی" : "Overall score"]];
     if(workspaceView) return <div className="performance-workspace embedded-performance">
-      {workspaceView==="performance"&&<><div className="workspace-scope-controls" role="group" aria-label={fa?"نوع ارزیابی":"Assessment type"}>{[["lane","Lane Efficiency"],["benchmarks",t.benchmarkSpectrum],["overview",fa?"امتیاز کلی":"Overall score"]].map(([key,caption])=><button type="button" key={key} aria-pressed={metricView===key} onClick={()=>setMetricView(key)}>{caption}</button>)}</div><MatchMotion identity={`${metricView}:${player.playerSlot}`} key={`${metricView}:${player.playerSlot}`}>
-        {metricView==="lane"&&<LaneEfficiencyWorkspace player={player} players={analysis.players} fa={fa}/>}
-        {metricView==="benchmarks"&&<BenchmarkWorkspace player={player} analysis={analysis} t={t}/>}
-        {metricView==="overview"&&<Performance player={player} analysis={analysis} t={t} onLane={()=>setMetricView("lane")}/>}</MatchMotion></>}
+      {workspaceView==="performance"&&<><div className="workspace-scope-controls" role="group" aria-label={fa?"نوع ارزیابی":"Assessment type"}>{metricViews.map(([key,caption])=><button type="button" key={key} aria-pressed={activeMetric===key} onClick={()=>setMetricView(key)}>{caption}</button>)}</div><MatchMotion identity={`${activeMetric}:${player.playerSlot}`} key={`${activeMetric}:${player.playerSlot}`}>
+        {activeMetric==="lane"&&<LaneEfficiencyWorkspace player={player} players={analysis.players} fa={fa}/>}
+        {activeMetric==="early"&&player.earlyGame&&<EarlyGameEvidence result={player.earlyGame} fa={fa}/>}
+        {activeMetric==="benchmarks"&&<BenchmarkWorkspace player={player} analysis={analysis} t={t}/>}
+        {activeMetric==="overview"&&<Performance player={player} analysis={analysis} t={t} onLane={()=>setMetricView("lane")}/>}</MatchMotion></>}
       {workspaceView==="timeline"&&<><MatchBuildTimeline key={player.playerSlot} player={player} analysis={analysis} t={t}/><details className="workspace-advanced crafted-surface"><summary>{fa?"نمودارهای مقایسه، مرجع و مالکیت آیتم":"Comparison charts, references & item ownership"}</summary><Progression key={player.playerSlot} player={player} analysis={analysis} t={t}/><Ownership player={player} analysis={analysis} t={t}/></details></>}
       {workspaceView==="map"&&<MatchMapWorkspace key={player.playerSlot} player={player} duration={analysis.durationMinutes} t={t}/>}
     </div>;
@@ -94,6 +100,7 @@ export default function PerformanceAnalysis({analysis,selected,onSelect,onPositi
       <div className="analysis-shell" id="performance-tabpanel" role="tabpanel" aria-labelledby={`performance-tab-${view}`}>
     <AnimatedContent className="analysis-content" identity={`${view}:${player.playerSlot}`}>
       {view==="overview"&&<Performance player={player} analysis={analysis} t={t} onLane={()=>setView("lane")}/>}
+      {view==="overview"&&player.earlyGame&&<EarlyGameEvidence result={player.earlyGame} fa={fa}/>}
       {view==="lane"&&<LaneEfficiencyWorkspace key={player.playerSlot} player={player} players={analysis.players} fa={fa}/>}
       {view==="benchmarks"&&<BenchmarkWorkspace player={player} analysis={analysis} t={t}/>}
       {view==="progression"&&<><Progression key={player.playerSlot} player={player} analysis={analysis} t={t}/><Ownership player={player} analysis={analysis} t={t}/></>}

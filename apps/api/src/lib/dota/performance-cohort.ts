@@ -1,6 +1,7 @@
 import type { MatchBenchmarkMetric, MatchCohortProfile, MatchSummaryComparison } from "../types";
 import { metricScoreWeight, performanceTone } from "./performance-score";
 import type { LaneReference } from "./lane-efficiency";
+import type { EarlyReference } from "./early-game";
 
 export type CohortMetricKey =
   | "gold_per_min" | "xp_per_min" | "kills_per_min" | "deaths_per_min"
@@ -21,6 +22,7 @@ export interface PerformanceReferenceData {
   meta:HeroPositionMetaReference[];
   benchmarks:BenchmarkDistributionReference[];
   lane?:LaneReference;
+  early?:EarlyReference;
   summary?: {
     minute: number;
     hero: Array<{ heroId: number; position: number; sampleCount: number; averages: MatchSummaryComparison["averages"] }>;
