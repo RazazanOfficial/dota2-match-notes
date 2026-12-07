@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { ArrowLeft, CalendarDays, LayoutGrid, Swords, Clock3, MapPinned, NotebookPen, Images } from "lucide-react";
 import { applyAnalysisPositionOverrides } from "@/lib/dota/analysis-position-overrides";
-import type { Session } from "@/lib/types";
+import type { MatchAnalysis, Session } from "@/lib/types";
 import { apiRequest } from "../api";
 import type { HistoryMatch } from "../history";
 import type { Messages } from "../i18n";
@@ -46,7 +46,20 @@ export function Analysis({ t, row, onBack, live = false, session }: {
     }
     const fa = isPersian(t);
     const tabs = [{ key: "summary", label: t.summary, icon: LayoutGrid }, { key: "analysis", label: t.performance, icon: Swords }, { key: "timeline", label: fa ? "Build و Timeline" : "Builds & Timeline", icon: Clock3 }, { key: "map", label: t.mapAnalysis, icon: MapPinned }, { key: "journal", label: t.journal, icon: NotebookPen }, { key: "images", label: t.images, icon: Images }];
-    const overridePositions = (updates: Record<string, number>) => setMatch(m => m ? ({ ...m, positionOverrides: { ...m.positionOverrides, ...updates }, analysis: m.analysis ? applyAnalysisPositionOverrides(m.analysis, updates) : undefined, participants: m.participants?.map(p => ({ ...p, position: updates[String(p.playerSlot)] ?? p.position })) }) : m);
+    const overridePositions = (updates: Record<string, number>) => {
+        if (!match || !Object.keys(updates).length) return;
+        const positions = { ...match.positionOverrides, ...updates };
+        setMatch(m => m ? ({ ...m, positionOverrides: positions,
+            analysis: m.analysis ? applyAnalysisPositionOverrides(m.analysis, updates) : undefined,
+            participants: m.participants?.map(p => ({ ...p, position: updates[String(p.playerSlot)] ?? p.position })) }) : m);
+        if (live && match.analysis?.players.some(player => player.earlyGame)) {
+            const path = `/api/matches/${encodeURIComponent(match.id)}/analysis?positions=${encodeURIComponent(JSON.stringify(positions))}`;
+            void apiRequest<{ analysis?: MatchAnalysis | null }>(path).then(({ analysis }) => {
+                if (analysis) setMatch(current => current?.id === match.id && current.positionOverrides === positions
+                    ? { ...current, analysis } : current);
+            }).catch(() => { /* Offline role changes retain the visible replay evidence. */ });
+        }
+    };
     if (!match) return <div className="screen-stack"><button className="text-button" onClick={onBack}>{t.back}</button>{!!error ? <ErrorNotice error={error} t={t}/> : <LoadingView t={t}/>}</div>;
     return <div className="screen-stack match-detail match-workspace">
       <MatchMotion identity={row.id} className="match-head-motion"><header className="match-workspace-header" data-reveal>

@@ -43,6 +43,22 @@ function player(index: number) {
 }
 
 describe("match performance analysis", () => {
+  it("projects local Early evidence on the normal response without changing Lane or overall score", () => {
+    const rawData = { match_id: 8971123832, start_time: 1_787_000_000, duration: 2_400, radiant_win: true,
+      game_mode: 22, lobby_type: 7, players: heroIds.map((_, index) => player(index)) };
+    const early_events = { version: 1, status: "complete", endSecond: 900, players: [
+      { slot: 0, heroId: 1, metrics: { lastHits: 79, deaths: 0, netWorth: 6900 } },
+    ] };
+    const params = { replaySource: "local" as const, profileAccountId: 1_000, positionOverrides: { "0": 1 } };
+    const baseline = buildMatchAnalysis({ ...params, rawData })!.players[0];
+    const measured = buildMatchAnalysis({ ...params, rawData: { ...rawData, early_events } })!.players[0];
+    expect(measured.earlyGame).toMatchObject({ status: "no-reference", points: null, position: 1 });
+    expect(measured.earlyGame?.groups[0].metrics.find(row => row.key === "lastHits")?.value).toBe(79);
+    const { earlyGame: _early, ...existing } = measured;
+    expect(existing).toEqual(baseline);
+    expect(buildMatchAnalysis({ rawData: { ...rawData, early_events } })?.players[0].earlyGame).toBeUndefined();
+  });
+
   it("uses the requested four percentile bands", () => {
     expect(performanceTone(80)).toBe("elite");
     expect(performanceTone(79.99)).toBe("strong");

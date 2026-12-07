@@ -257,6 +257,7 @@ export interface MatchPlayerAnalysis {
   cohort?:MatchCohortProfile;
   laneImpact?:MatchLaneImpact;
   laneEfficiency?:import("./dota/lane-efficiency").LaneEfficiencyResult;
+  earlyGame?:import("./dota/early-game").EarlyGameResult;
   ownershipEvents?:MatchItemOwnershipEvent[];
   benchmarkSource: "hero" | "match" | "cohort" | "unavailable";
 }

@@ -6,6 +6,7 @@ import LaneEfficiencyWorkspace from "../src/components/LaneEfficiencyWorkspace";
 import { messages } from "../src/i18n";
 import { performanceFixture } from "./fixtures/performance-analysis";
 import { applyAnalysisPositionOverrides, buildPositionSwapUpdates } from "../../web/lib/dota/analysis-position-overrides";
+import { calculateEarlyGame } from "../../api/src/lib/dota/early-game";
 
 vi.mock("../src/components/Workspace", () => ({ Position: ({ value }: {value:number}) => <span>Pos {value}</span>, Score: ({ value }: {value:number}) => <span>{value}</span> }));
 vi.mock("../src/components/AnimatedContent", () => ({ AnimatedContent: ({ children }: {children:React.ReactNode}) => <div>{children}</div> }));
@@ -68,5 +69,30 @@ describe("Performance lane workspace", () => {
     expect(document.querySelectorAll(".lane-metric-card")).toHaveLength(6);
     fireEvent.click(screen.getByRole("button",{name:messages.en.position}));fireEvent.click(within(screen.getByRole("dialog",{name:messages.en.position})).getByRole("button",{name:"Mid"}));
     expect(onPositionOverrides).toHaveBeenCalledWith({"0":2,"1":1});
+  });
+
+  it("opens Early evidence separately and clears the old position's assessment", () => {
+    const analysis = performanceFixture();
+    analysis.players[0].earlyGame = calculateEarlyGame({
+      events: { version: 1, status: "complete", endSecond: 900,
+        players: [{ slot: 0, heroId: 1, metrics: { lastHits: 79 } }] },
+      heroId: 1, slot: 0, position: 1, duration: 2400, supportedMode: true,
+      reference: { month: "2026-10-01", versionId: "fixture", hero: [], position: [{
+        position: 1, sampleCount: 700, networth: 4200, xp: 5000, cs: 60, kills: 2,
+        deaths: 1, assists: 3, heroDamage: 3500, towerDamage: 100, healingAllies: 1, campsStacked: 1,
+      }] },
+    });
+    render(<PerformanceAnalysis analysis={analysis} selected={0} onSelect={vi.fn()} onPositionOverrides={vi.fn()}
+      t={messages.en} workspaceView="performance"/>);
+    fireEvent.click(screen.getByRole("button", { name: "Early Game" }));
+    expect(screen.getByText("Experimental range based on replay evidence")).toBeTruthy();
+    expect(screen.getByText("Weight with resolved points")).toBeTruthy();
+    const next = applyAnalysisPositionOverrides(analysis, { "0": 2 });
+    expect(next.players[0].earlyGame).toMatchObject({ status: "position-changed", position: 2, points: null, reference: null });
+    expect(next.players[0].earlyGame?.groups[0].metrics.find(metric => metric.key === "lastHits")?.value).toBe(79);
+    analysis.players[0].earlyGame = { ...analysis.players[0].earlyGame, status: "unknown-position", position: null, points: null };
+    const confirmation = buildPositionSwapUpdates(analysis.players, 0, 1);
+    expect(confirmation).toEqual({ "0": 1 });
+    expect(applyAnalysisPositionOverrides(analysis, confirmation).players[0].positionResolution?.confirmedPosition).toBe(1);
   });
 });

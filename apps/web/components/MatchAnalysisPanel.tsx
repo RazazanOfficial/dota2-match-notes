@@ -15,6 +15,7 @@ import type { DotaTeam, Match, MatchAnalysis, MatchBenchmarkMetric, MatchMinuteS
 import AppLogo from "./AppLogo";
 import MatchMapEngine from "./MatchMapEngine";
 import ViewportPortal from "./ViewportPortal";
+import EarlyGameEvidence from "./EarlyGameEvidence";
 
 type View = "summary" | "timeline" | "map" | "players";
 type TimelineMetric = "gold" | "xp" | "lastHits";
@@ -150,7 +151,8 @@ export default function MatchAnalysisPanel({ match, active, canRequestAnalysis =
   };
   const requestPositions = (updates:Record<string,number>) => {
     if (!analysis) return;
-    const changed = analysis.players.filter((entry) => updates[String(entry.playerSlot)] !== undefined && updates[String(entry.playerSlot)] !== entry.position);
+    const changed = analysis.players.filter((entry) => updates[String(entry.playerSlot)] !== undefined &&
+      (updates[String(entry.playerSlot)] !== entry.position || entry.earlyGame?.status === "unknown-position"));
     if (!changed.length) return;
     setPendingPositionChange({ updates, players: changed });
   };
@@ -207,15 +209,15 @@ function PlayerStrip({ players, selected, select }: { players: MatchPlayerAnalys
 
 function PositionSwapMenu({player,players,request}:{player:MatchPlayerAnalysis;players:MatchPlayerAnalysis[];request:(updates:Record<string,number>)=>void}) {
   const selectPosition=(position:number)=>{
-    if(player.position===position)return;
     const updates=buildPositionSwapUpdates(players,player.playerSlot,position);
     request(updates);
   };
-  return <details className="analysis-position-menu"><summary><ArrowRightLeft/><img src={positionIcon(player.position)} alt=""/><span>{player.heroName}</span><b>Pos {player.position??"?"}</b></summary><div><p>Position جدید را انتخاب کنید؛ جای دو Hero واقعاً با هم عوض می‌شود.</p><nav dir="ltr">{[1,2,3,4,5].map((position)=><button type="button" className={player.position===position?"is-active":""} onClick={()=>selectPosition(position)} key={position}><img src={positionIcon(position)} alt=""/><span>Pos {position}</span></button>)}</nav></div></details>;
+  return <details className="analysis-position-menu"><summary><ArrowRightLeft/><img src={positionIcon(player.position)} alt=""/><span>{player.heroName}</span><b>Pos {player.position??"?"}</b></summary><div><p>{player.earlyGame?.status === "unknown-position" ? "Position فعلی را تأیید کنید یا Position درست را انتخاب کنید." : "Position جدید را انتخاب کنید."}</p><nav dir="ltr">{[1,2,3,4,5].map((position)=><button type="button" className={player.position===position?"is-active":""} onClick={()=>selectPosition(position)} key={position}><img src={positionIcon(position)} alt=""/><span>Pos {position}</span></button>)}</nav></div></details>;
 }
 
 function PositionChangeDialog({change,onCancel,onConfirm}:{change:PendingPositionChange;onCancel:()=>void;onConfirm:()=>void}) {
-  return <ViewportPortal><div className="position-swap-backdrop" role="presentation" onMouseDown={onCancel}><section className="position-swap-dialog" role="dialog" aria-modal="true" aria-labelledby="position-swap-title" onMouseDown={(event)=>event.stopPropagation()}><header><div><ArrowRightLeft/><span><small>POSITION UPDATE</small><strong id="position-swap-title">تأیید جابه‌جایی Position</strong></span></div><button type="button" onClick={onCancel} aria-label="بستن"><X/></button></header><p>پس از تأیید، Score، وزن معیارها و مقایسه‌های Position برای این Heroها دوباره محاسبه می‌شود.</p><div>{change.players.map((entry)=>{const next=change.updates[String(entry.playerSlot)];return <article key={entry.playerSlot}><img className="position-swap-hero" src={portrait(entry)} alt={entry.heroName}/><b lang="en">{entry.heroName}</b><span><img src={positionIcon(entry.position)} alt=""/>Pos {entry.position??"?"}</span><ArrowRightLeft/><span className="is-next"><img src={positionIcon(next)} alt=""/>Pos {next}</span></article>;})}</div><footer><button type="button" className="secondary-button" onClick={onCancel}>انصراف</button><button type="button" className="primary-button" onClick={onConfirm}><Check/>تأیید و محاسبه مجدد</button></footer></section></div></ViewportPortal>;
+  const confirming = change.players.every(entry => change.updates[String(entry.playerSlot)] === entry.position);
+  return <ViewportPortal><div className="position-swap-backdrop" role="presentation" onMouseDown={onCancel}><section className="position-swap-dialog" role="dialog" aria-modal="true" aria-labelledby="position-swap-title" onMouseDown={(event)=>event.stopPropagation()}><header><div><ArrowRightLeft/><span><small>POSITION UPDATE</small><strong id="position-swap-title">{confirming ? "تأیید Position" : "تأیید جابه‌جایی Position"}</strong></span></div><button type="button" onClick={onCancel} aria-label="بستن"><X/></button></header><p>پس از تأیید، Score، وزن معیارها و مقایسه‌های Position برای این Heroها دوباره محاسبه می‌شود.</p><div>{change.players.map((entry)=>{const next=change.updates[String(entry.playerSlot)];return <article key={entry.playerSlot}><img className="position-swap-hero" src={portrait(entry)} alt={entry.heroName}/><b lang="en">{entry.heroName}</b><span><img src={positionIcon(entry.position)} alt=""/>Pos {entry.position??"?"}</span><ArrowRightLeft/><span className="is-next"><img src={positionIcon(next)} alt=""/>Pos {next}</span></article>;})}</div><footer><button type="button" className="secondary-button" onClick={onCancel}>انصراف</button><button type="button" className="primary-button" onClick={onConfirm}><Check/>تأیید و محاسبه مجدد</button></footer></section></div></ViewportPortal>;
 }
 
 function Summary({ player,players,duration,confirmPositions }: { player: MatchPlayerAnalysis;players:MatchPlayerAnalysis[];duration:number;confirmPositions?: (updates:Record<string,number>)=>void }) {
@@ -223,7 +225,7 @@ function Summary({ player,players,duration,confirmPositions }: { player: MatchPl
   const weaknesses = [...highlights(player)].reverse().filter((entry) => entry.qualityPercentile < 40).slice(0, 3);
   const finding = primaryFinding(strengths[0], weaknesses[0]);
   const swapPlayers=detectedSwapPlayers(player,players);
-  return <div className="analysis-summary">{swapPlayers.length>=2&&<RoleSwapReview players={swapPlayers} confirm={confirmPositions}/>}<DomainProfile player={player} duration={duration}/><LaneEfficiencyPanel lane={player.laneEfficiency}/><LaneImpactPanel player={player} players={players}/><div className="analysis-overview-grid">
+  return <div className="analysis-summary">{swapPlayers.length>=2&&<RoleSwapReview players={swapPlayers} confirm={confirmPositions}/>}<DomainProfile player={player} duration={duration}/><LaneEfficiencyPanel lane={player.laneEfficiency}/>{player.earlyGame && <EarlyGameEvidence result={player.earlyGame}/>}<LaneImpactPanel player={player} players={players}/><div className="analysis-overview-grid">
     <section className="benchmark-board"><div className="benchmark-board-heading"><SectionHeading icon={<BarChart3 />} title="Benchmark Spectrum" detail="جایگاه هر معیار در مقایسه با عملکردهای مشابه" /></div>{player.benchmarks.length ? <div className="benchmark-grid">{player.benchmarks.map((entry) => <MetricCard entry={entry} player={player} duration={duration} key={entry.key} />)}</div> : <p className="analysis-empty-copy">برای این Match، Benchmark قابل اتکا موجود نیست.</p>}</section>
     <aside className="analysis-insights-column"><Verdict good title="بهترین بخش‌های این عملکرد" englishTitle="STRENGTHS" metrics={strengths} /><Verdict title="مواردی که ارزش بازبینی دارند" englishTitle="WATCHLIST" metrics={weaknesses} /><section className="analysis-finding-panel"><SectionHeading icon={<Lightbulb />} title="Primary Finding" detail="اولین نکته‌ای که در Replay بررسی شود" /><article className="analysis-primary-finding"><span><Lightbulb/></span><div><h5 lang="en" dir="ltr">{finding.title}</h5><p>{finding.copy}</p></div></article></section></aside>
   </div></div>;

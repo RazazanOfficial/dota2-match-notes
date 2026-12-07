@@ -17,6 +17,7 @@ import { REFERENCE_POLICY, referenceMonthsForMatch, weekStartsInMonth } from "..
 import { poolDivineImmortalMeta } from "../monthly-reference/selection";
 import { qualifiesHeroPosition } from "../monthly-reference/service";
 import { extractMatchDetails } from "./match-details";
+import { EARLY_REFERENCE_TIME, EARLY_SECONDS } from "./early-game";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -31,7 +32,8 @@ function numberValue(value: unknown) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-async function loadPerformanceReference(heroIds: number[], matchStart: unknown, duration: unknown): Promise<PerformanceReferenceData | undefined> {
+async function loadPerformanceReference(heroIds: number[], matchStart: unknown, duration: unknown,
+  earlyEvents: unknown): Promise<PerformanceReferenceData | undefined> {
   const started = numberValue(matchStart);
   if (!heroIds.length || !started || !Number.isSafeInteger(started)) return undefined;
   const matchDate = new Date(started * 1_000);
@@ -53,6 +55,11 @@ async function loadPerformanceReference(heroIds: number[], matchStart: unknown, 
   const seconds = numberValue(duration);
   const summaryMinute = seconds !== null && seconds > 0 ? Math.floor(seconds / 60) : null;
   const summaryTime = summaryMinute !== null && summaryMinute + 1 <= 75 ? summaryMinute + 1 : null;
+  const phase = record(earlyEvents);
+  const includeEarly = seconds !== null && seconds >= EARLY_SECONDS && phase?.version === 1
+    && phase.status === "complete" && phase.endSecond === EARLY_SECONDS;
+  const positionTimes = includeEarly ? [11, EARLY_REFERENCE_TIME] : [11];
+  const heroTimes = [...new Set(summaryTime === null ? positionTimes : [...positionTimes, summaryTime])];
 
   // These rows come exclusively from the external worker snapshot. The site's
   // journal matches are never used as a statistical population.
@@ -71,10 +78,10 @@ async function loadPerformanceReference(heroIds: number[], matchStart: unknown, 
         inArray(monthlyHeroPositionMeta.rankBracket, ["DIVINE", "IMMORTAL"])))
       .groupBy(monthlyHeroPositionMeta.position, monthlyHeroPositionMeta.gameMode),
     db.select().from(monthlyHeroPerformance).where(and(eq(monthlyHeroPerformance.versionId, snapshot.id),
-      inArray(monthlyHeroPerformance.minute, summaryTime === null ? [11] : [...new Set([11, summaryTime])]), eq(monthlyHeroPerformance.rankGroup, "DIVINE_IMMORTAL"),
+      inArray(monthlyHeroPerformance.minute, heroTimes), eq(monthlyHeroPerformance.rankGroup, "DIVINE_IMMORTAL"),
       inArray(monthlyHeroPerformance.heroId, heroIds))),
     db.select().from(monthlyPositionPerformance).where(and(eq(monthlyPositionPerformance.versionId, snapshot.id),
-      eq(monthlyPositionPerformance.minute, 11), eq(monthlyPositionPerformance.rankGroup, "DIVINE_IMMORTAL"))),
+      inArray(monthlyPositionPerformance.minute, positionTimes), eq(monthlyPositionPerformance.rankGroup, "DIVINE_IMMORTAL"))),
   ]);
   const meta = poolDivineImmortalMeta(selectedMeta, totals.map(row => ({
     position: row.position, gameMode: row.gameMode, count: Number(row.count),
@@ -109,11 +116,15 @@ async function loadPerformanceReference(heroIds: number[], matchStart: unknown, 
           goldPerMinute: null, level: null },
       })),
     } } : {}),
+    ...(includeEarly ? { early: { month: referenceMonth, versionId: snapshot.id,
+      hero: heroLane.filter(row => row.minute === EARLY_REFERENCE_TIME && qualified(row)),
+      position: positionLane.filter(row => row.minute === EARLY_REFERENCE_TIME),
+    } } : {}),
     lane: { month: referenceMonth, versionId: snapshot.id,
       hero: heroLane.filter(row => row.minute === 11 && qualified(row))
         .map(row => ({ heroId: row.heroId, position: row.position, sampleCount: row.sampleCount,
         cs: row.cs, dn: row.dn, kills: row.kills, deaths: row.deaths, assists: row.assists, networth: row.networth })),
-      position: positionLane.map(row => ({ position: row.position, sampleCount: row.sampleCount,
+      position: positionLane.filter(row => row.minute === 11).map(row => ({ position: row.position, sampleCount: row.sampleCount,
         cs: row.cs, dn: row.dn, kills: row.kills, deaths: row.deaths, assists: row.assists, networth: row.networth })) },
   };
 }
@@ -148,7 +159,8 @@ export async function loadPublicMatchAnalysis(journalMatchId: string, requestedP
   }))];
   let performanceReference: PerformanceReferenceData | undefined;
   try {
-    if (replayParsed) performanceReference = await loadPerformanceReference(heroIds, record(source.rawData)?.start_time, record(source.rawData)?.duration);
+    if (replayParsed) performanceReference = await loadPerformanceReference(heroIds, record(source.rawData)?.start_time,
+      record(source.rawData)?.duration, overlaid.match.early_events);
   } catch (error) {
     console.warn("External performance reference unavailable; comparison remains unavailable", error);
   }
@@ -197,7 +209,8 @@ export async function loadStandaloneMatchAnalysis(matchId: number, profileAccoun
     return heroId === null ? [] : [heroId];
   }))];
   let performanceReference: PerformanceReferenceData | undefined;
-  try { if (replayParsed) performanceReference = await loadPerformanceReference(heroIds, record(source.rawData)?.start_time, record(source.rawData)?.duration); }
+  try { if (replayParsed) performanceReference = await loadPerformanceReference(heroIds, record(source.rawData)?.start_time,
+    record(source.rawData)?.duration, overlaid.match.early_events); }
   catch (error) { console.warn("External performance reference unavailable", error); }
   return {
     found: true as const,

@@ -5,17 +5,21 @@ import "../env.mjs";
 import { createReadStream, createWriteStream } from "node:fs";
 import { open, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { enqueueLocalReplayImages } from "./local-replay-images.mjs";
 import { extractLaneEvents } from "./lane-events.mjs";
+import { buildEarlyEvents } from "./early-events.mjs";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 
 const MAX_INPUT = 200 * 1024 * 1024;
 const MAX_DEM = 512 * 1024 * 1024;
 const MAX_JSON = 16 * 1024 * 1024;
+// The queue kills the importer at 330s. Leave the last 45s for persistence
+// and keep an optional evidence pass from delaying the baseline import.
+const EARLY_DEADLINE_MS = 285_000;
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 function options(args) {
@@ -131,9 +135,19 @@ async function store(matchId, blob) {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
-    const result = await db.query("SELECT raw_data FROM dota_matches WHERE match_id = $1 FOR UPDATE", [matchId]);
+    const result = await db.query("SELECT raw_data, local_replay_data->'early_events' AS prior_early FROM dota_matches WHERE match_id = $1 FOR UPDATE", [matchId]);
     if (result.rowCount !== 1 || result.rows[0].raw_data?.match_id !== matchId ||
       !Array.isArray(result.rows[0].raw_data?.players)) throw new Error("OpenDota match summary must exist before replay import");
+    const prior = result.rows[0].prior_early;
+    const current = blob.early_events;
+    const statusOrder = { "unverified-clock": 1, partial: 2, complete: 3 };
+    const roster = new Map(result.rows[0].raw_data.players.map(player => [player.player_slot, player.hero_id]));
+    if (prior?.version === 1 && (statusOrder[prior.status] ?? 0) > (statusOrder[current?.status] ?? 0) &&
+      Array.isArray(prior.players) && prior.players.length === 10 &&
+      new Set(prior.players.map(player => player?.slot)).size === 10 &&
+      prior.players.every(player => player && roster.get(player.slot) === player.heroId && Number.isInteger(player.heroId))) {
+      blob.early_events = prior;
+    }
     await db.query(
       "UPDATE dota_matches SET local_replay_data = $2::jsonb, local_replay_parsed_at = now(), updated_at = now() WHERE match_id = $1",
       [matchId, JSON.stringify(blob)],
@@ -153,6 +167,7 @@ async function store(matchId, blob) {
 }
 
 async function main() {
+  const started = performance.now();
   const { requireComputeNode } = await import("../node-role.mjs");
   requireComputeNode();
   const { matchId, file, dryRun } = options(process.argv.slice(2));
@@ -164,7 +179,8 @@ async function main() {
   try {
     const dem = await prepareDem(file, work);
     await run("java", ["com.sun.tools.javac.Main", "-cp", jar, "-d", work, join(scriptDir, "ReplayInspector.java")], { timeoutMs: 30_000 });
-    const inspect = await run("java", ["-Xmx512m", "-cp", `${jar}:${work}`, "ReplayInspector", "inspect", dem], { timeoutMs: 120_000 });
+    const classPath = [jar, work].join(delimiter);
+    const inspect = await run("java", ["-Xmx512m", "-cp", classPath, "ReplayInspector", "inspect", dem], { timeoutMs: 120_000 });
     const identity = JSON.parse(inspect.toString("utf8"));
     const { validateReplayIdentity, validateReplayBlob } = await import(new URL("../../dist/replay-identity.js", import.meta.url).href);
     let summary = null;
@@ -179,7 +195,7 @@ async function main() {
     try { verified = validateReplayIdentity(identity, summary, matchId); }
     catch (error) { throw new Error(`${error.code || "replay_identity_mismatch"}: ${error.message}`); }
     if (verified === "verified-roster") console.error("Replay identity verified by full roster");
-    const result = await run("java", ["-Xmx1200m", "-cp", `${jar}:${work}`, "ReplayInspector", "parse", dem], { timeoutMs: 120_000, outputLimit: MAX_JSON });
+    const result = await run("java", ["-Xmx1200m", "-cp", classPath, "ReplayInspector", "parse", dem], { timeoutMs: 120_000, outputLimit: MAX_JSON });
     const blob = verifyBlob(JSON.parse(result.toString("utf8")), matchId);
     validateReplayBlob(blob, matchId);
     try {
@@ -193,10 +209,24 @@ async function main() {
       // Replay analysis remains available; an incomplete Lane score is never invented.
       console.error(`Lane events unavailable for ${matchId}: ${error instanceof Error ? error.message : String(error)}`);
     }
+    const earlyBudget = () => Math.floor(EARLY_DEADLINE_MS - (performance.now() - started));
+    if (identity.gameMode === 22 && earlyBudget() >= 20_000) {
+      try {
+        await run("java", ["com.sun.tools.javac.Main", "-cp", jar, "-d", work, join(scriptDir, "EarlyEvents.java")],
+          { timeoutMs: 12_000 });
+        const timeoutMs = Math.min(55_000, earlyBudget());
+        if (timeoutMs <= 0) throw new Error("Early extraction budget exhausted");
+        const trace = await run("java", ["-Xmx768m", "-cp", classPath, "EarlyEvents", dem], { timeoutMs, outputLimit: MAX_JSON });
+        blob.early_events = buildEarlyEvents(JSON.parse(trace.toString("utf8")));
+      } catch (error) {
+        console.error(`Early events unavailable for ${matchId}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     if (!dryRun) await store(matchId, blob);
     console.log(JSON.stringify({ matchId, mode: dryRun ? "validated" : "stored", parserVersion: blob.version,
       players: blob.players.length, timelinePoints: blob.players[0].times.length,
-      laneEventsAvailable: Boolean(blob.lane_events), laneSnapshots: blob.lane_events?.snapshots?.length ?? 0 }));
+      laneEventsAvailable: Boolean(blob.lane_events), laneSnapshots: blob.lane_events?.snapshots?.length ?? 0,
+      earlyStatus: blob.early_events?.status ?? null }));
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
